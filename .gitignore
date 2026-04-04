@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+create_user.js
 
 # debug
 npm-debug.log*
