@@ -8,14 +8,16 @@ export const authConfig = {
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
-      const isOnProtected = !nextUrl.pathname.startsWith('/login');
+      const isOnLogin = nextUrl.pathname.startsWith('/login');
       
-      if (isOnProtected) {
-        if (isLoggedIn) return true;
-        return false;
-      } else if (isLoggedIn) {
-        return Response.redirect(new URL('/dashboard', nextUrl)); 
+      if (isLoggedIn && isOnLogin) {
+        return Response.redirect(new URL('/dashboard', nextUrl));
       }
+      
+      if (!isLoggedIn && !isOnLogin) {
+        return Response.redirect(new URL('/login', nextUrl));
+      }
+      
       return true;
     },
   },
