@@ -4,13 +4,19 @@ import { useState, useEffect } from 'react';
 import CarForm from '../components/CarForm';
 import { Car } from '@/types/car';
 import { useSession } from 'next-auth/react';
+import DeleteModal from '../components/DeleteModal';
 
 export default function DashboardPage() {
-  const {data: session} = useSession()
+  const { data: session } = useSession()
   const userId = session?.user.id
 
   const [cars, setCars] = useState<Car[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // modal
+  const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false)
+  const [carToDelete, setCarToDelete] = useState<{ id: string, name: string } | null>(null)
+
 
   // Fetch user's cars when userId is available
   useEffect(() => {
@@ -34,9 +40,38 @@ export default function DashboardPage() {
     }
   };
 
+  // adding handlers
   const handleCarAdded = (newCar: Car) => {
     // Add new car to the list
     setCars((prev) => [newCar, ...prev]);
+  };
+
+  // delete handlers
+  const handleDeleteClick = (carId: string, carName: string) => {
+    setCarToDelete({ id: carId, name: carName })
+    setDeleteModalOpen(true)
+  }
+  const handleConfirmDelete = async () => {
+    if (!carToDelete) return;
+
+    try {
+      const response = await fetch(`/api/cars/${carToDelete.id}?userId=${userId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        setCars((prev) => prev.filter((car) => String(car._id) !== carToDelete.id));
+        setDeleteModalOpen(false);
+        setCarToDelete(null);
+      } else {
+        console.error('Delete failed with status:', response.status);
+        alert('Failed to delete car');
+      }
+    } catch (error) {
+      console.error('Error deleting car:', error);
+      console.error('Error details:', error instanceof Error ? error.message : 'Unknown error');
+      alert('Failed to delete car');
+    }
   };
 
   return (
@@ -48,7 +83,7 @@ export default function DashboardPage() {
           {/* Car Form */}
           <div>
             {userId ? (
-              <CarForm userId={userId} onSuccess={handleCarAdded} currentCarCount={cars.length}/>
+              <CarForm userId={userId} onSuccess={handleCarAdded} currentCarCount={cars.length} />
             ) : (
               <p className="text-gray-500">Loading user data...</p>
             )}
@@ -70,6 +105,7 @@ export default function DashboardPage() {
                       key={String(car._id)}
                       className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
                     >
+                      {/*props*/}
                       <h3 className="text-lg font-semibold text-gray-900">
                         {car.brand} {car.model}
                       </h3>
@@ -93,6 +129,9 @@ export default function DashboardPage() {
                           Added: {new Date(car.createdAt).toLocaleDateString()}
                         </p>
                       </div>
+                      <button onClick={() => handleDeleteClick(String(car._id), `${car.brand} ${car.model}`)} className='bg-red-500 rounded-lg px-4 py-2 text-white my-1'>
+                        Delete
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -101,6 +140,12 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      <DeleteModal
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleConfirmDelete}
+        carName={carToDelete?.name || ''}
+      />
     </div>
   );
 }

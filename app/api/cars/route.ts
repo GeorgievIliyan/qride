@@ -77,9 +77,9 @@ export async function GET(req: NextRequest) {
       .sort({ createdAt: -1 })
       .toArray()
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       success: true,
-      cars 
+      cars
     });
 
   } catch (err) {
