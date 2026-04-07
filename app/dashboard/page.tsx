@@ -5,6 +5,7 @@ import CarForm from '../components/CarForm';
 import { Car } from '@/types/car';
 import { useSession } from 'next-auth/react';
 import DeleteModal from '../components/DeleteModal';
+import InfoForm from '../components/InfoForm';
 
 export default function DashboardPage() {
   const { data: session } = useSession()
@@ -136,6 +137,8 @@ export default function DashboardPage() {
                       <button onClick={() => handleDeleteClick(String(car._id), `${car.brand} ${car.model}`)} className='bg-red-500 rounded-lg px-4 py-2 text-white my-1'>
                         Delete
                       </button>
+
+                      <InfoForm userId={String(userId)} carId={String(car._id)} />
                     </div>
                   ))}
                 </div>
