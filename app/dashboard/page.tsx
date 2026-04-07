@@ -57,6 +57,10 @@ export default function DashboardPage() {
     try {
       const response = await fetch(`/api/cars/${carToDelete.id}?userId=${userId}`, {
         method: 'DELETE',
+        headers: {
+          'x-api-token': process.env.SECURE_KEY ?? '',
+          'Content-Type': 'application/json'
+        }
       });
 
       if (response.ok) {

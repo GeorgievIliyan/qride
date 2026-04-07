@@ -1,9 +1,20 @@
+import { isDev } from "@/lib/misc";
 import clientPromise from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isDev){
+      const key = req.headers.get('x-api-token')
+      if (key !== process.env.SECURE_KEY){
+        return NextResponse.json(
+          {error: "Unathorized - missing x-api-token or invalid one."},
+          {status: 401}
+        )
+      }
+    }
+
     const body = await req.json()
     const { userId, brand, model, license, color, fuel_type } = body;
 

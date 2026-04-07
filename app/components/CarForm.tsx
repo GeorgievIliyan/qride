@@ -46,6 +46,7 @@ export default function CarForm({ userId, onSuccess, currentCarCount }: CarFormP
       const response = await fetch('/api/cars', {
         method: 'POST',
         headers: {
+          'x-api-token': process.env.SECURE_KEY ?? '',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(formData),
