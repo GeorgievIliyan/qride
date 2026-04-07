@@ -1,8 +1,7 @@
 const crypto = require('crypto');
 
 export let isDev: boolean = process.env.NODE_ENV === 'development'
-
-// Single encryption key for both phone and email
+// encryption key
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY;
 
 /**

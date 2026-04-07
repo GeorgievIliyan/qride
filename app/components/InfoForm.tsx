@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 interface InfoFormInput {
   userId: string;
@@ -17,9 +17,10 @@ interface InfoFormProps {
   userId: string;
   carId: string;
   onSuccess?: (info: any) => void;
+  info: any
 }
 
-export default function InfoForm({ userId, carId, onSuccess }: InfoFormProps) {
+export default function InfoForm({ userId, carId, onSuccess, info }: InfoFormProps) {
   const [formData, setFormData] = useState<InfoFormInput>({
     userId,
     carId,
@@ -35,6 +36,12 @@ export default function InfoForm({ userId, carId, onSuccess }: InfoFormProps) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
+
+  useEffect(() => {
+    if (info) {
+      setFormData(info)
+    }
+  }, [info])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;

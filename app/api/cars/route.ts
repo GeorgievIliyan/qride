@@ -5,12 +5,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   try {
-    if (!isDev){
+    if (!isDev) {
       const key = req.headers.get('x-api-token')
-      if (key !== process.env.SECURE_KEY){
+      if (key !== process.env.SECURE_KEY) {
         return NextResponse.json(
-          {error: "Unathorized - missing x-api-token or invalid one."},
-          {status: 401}
+          { error: "Unathorized - missing x-api-token or invalid one." },
+          { status: 401 }
         )
       }
     }
@@ -64,6 +64,10 @@ export async function POST(req: NextRequest) {
 
   } catch (err) {
     console.error("An error occured: ", err)
+    return NextResponse.json(
+      { error: `Could not create car: ${err}` },
+      { status: 500 }
+    )
   }
 }
 
@@ -81,16 +85,28 @@ export async function GET(req: NextRequest) {
 
     const client = await clientPromise;
     const db = client.db('qride')
-    const carsCollections = db.collection('cars')
+    const carsCollection = db.collection('cars')
 
-    const cars = await carsCollections
+    const cars = await carsCollection
       .find({ userId: new ObjectId(userId) })
       .sort({ createdAt: -1 })
       .toArray()
 
+    // Serialize ObjectId and Date
+    const serializedCars = cars.map(car => ({
+      _id: car._id.toString(),
+      userId: car.userId.toString(),
+      brand: car.brand,
+      model: car.model,
+      license: car.license,
+      color: car.color,
+      fuel_type: car.fuel_type,
+      createdAt: car.createdAt ? new Date(car.createdAt).toISOString() : null,
+    }))
+
     return NextResponse.json({
       success: true,
-      cars
+      cars: serializedCars
     });
 
   } catch (err) {
