@@ -6,6 +6,9 @@ import { Car } from '@/types/car';
 import { useSession } from 'next-auth/react';
 import DeleteModal from '../components/DeleteModal';
 import InfoForm from '../components/InfoForm';
+import { QrCode } from 'lucide-react';
+import { ObjectId } from 'mongodb';
+import { QRCodeCanvas } from 'qrcode.react';
 
 export default function DashboardPage() {
   const { data: session } = useSession()
@@ -13,7 +16,8 @@ export default function DashboardPage() {
 
   const [cars, setCars] = useState<Car[]>([]);
   const [infos, setInfos] = useState<Record<string, any>>({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [qrCodeShown, setQrCodeShown] = useState<Record<string, boolean>>({});
 
   // modal
   const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false)
@@ -46,10 +50,9 @@ export default function DashboardPage() {
 
   const fetchInfo = async (carId: string) => {
     try {
-      // Use a server-side proxy route or pass token via server
       const response = await fetch(`/api/info?userId=${userId}&carId=${carId}`, {
         headers: {
-          'x-api-token': process.env.NEXT_PUBLIC_SECURE_KEY ?? '', // only for dev
+          'x-api-token': process.env.NEXT_PUBLIC_SECURE_KEY ?? '',
         },
       });
 
@@ -89,7 +92,7 @@ export default function DashboardPage() {
       const response = await fetch(`/api/cars/${carToDelete.id}?userId=${userId}`, {
         method: 'DELETE',
         headers: {
-          'x-api-token': process.env.SECURE_KEY ?? '',
+          'x-api-token': process.env.NEXT_PUBLIC_SECURE_KEY ?? '',
           'Content-Type': 'application/json'
         }
       });
@@ -113,6 +116,29 @@ export default function DashboardPage() {
       alert('Failed to delete car');
     }
   };
+
+  // Toggle QR code for specific car
+  const toggleQRCode = (carId: string) => {
+    setQrCodeShown((prev) => ({
+      ...prev,
+      [carId]: !prev[carId]
+    }));
+  };
+
+  // QR code generator function
+  const generateQRCode = (userId: string, carId: ObjectId) => {
+    const url = `${process.env.NEXT_PUBLIC_NODE_URL}/check?userId=${userId}&carId=${String(carId)}`;
+    
+    return (
+      <div className="mt-3 p-4 bg-white border rounded-lg inline-block">
+        <QRCodeCanvas value={url} />
+        <div className="mt-3 pt-3 border-t text-center">
+          <p className="text-xs text-gray-600 mb-1">Manual URL:</p>
+          <p className="text-xs text-blue-600 break-all font-mono">{url}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4">
@@ -138,38 +164,47 @@ export default function DashboardPage() {
                 <p className="text-gray-500">No cars added yet. Add your first car!</p>
               ) : (
                 <div className="space-y-4">
-                  {cars.map((car) => (
-                    <div
-                      key={String(car._id)}
-                      className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
-                    >
-                      <h3 className="text-lg font-semibold text-gray-900">
-                        {car.brand} {car.model}
-                      </h3>
-
-                      <div className="mt-2 space-y-1 text-sm text-gray-600">
-                        {car.color && <p><span className="font-medium">Color:</span> {car.color}</p>}
-                        {car.license && <p><span className="font-medium">License:</span> {car.license}</p>}
-                        {car.fuel_type && <p><span className="font-medium">Fuel Type:</span> {car.fuel_type}</p>}
-                        <p className="text-xs text-gray-400 mt-2">
-                          Added: {new Date(car.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-
-                      <button
-                        onClick={() => handleDeleteClick(String(car._id), `${car.brand} ${car.model}`)}
-                        className='bg-red-500 rounded-lg px-4 py-2 text-white my-1'
+                  {cars.map((car) => {
+                    const carId = String(car._id);
+                    return (
+                      <div
+                        key={carId}
+                        className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
                       >
-                        Delete
-                      </button>
+                        <h3 className="text-lg font-semibold text-gray-900">
+                          {car.brand} {car.model}
+                        </h3>
 
-                      <InfoForm
-                        userId={String(userId)}
-                        carId={String(car._id)}
-                        info={infos[String(car._id)]}
-                      />
-                    </div>
-                  ))}
+                        <div className="mt-2 space-y-1 text-sm text-gray-600">
+                          {car.color && <p><span className="font-medium">Color:</span> {car.color}</p>}
+                          {car.license && <p><span className="font-medium">License:</span> {car.license}</p>}
+                          {car.fuel_type && <p><span className="font-medium">Fuel Type:</span> {car.fuel_type}</p>}
+                        </div>
+
+                        <button
+                          onClick={() => handleDeleteClick(carId, `${car.brand} ${car.model}`)}
+                          className='bg-red-500 rounded-lg px-4 py-2 text-white my-1'
+                        >
+                          Delete
+                        </button>
+
+                        <button
+                          className='bg-blue-500 rounded-lg flex py-2 px-4 my-1 gap-2 text-white items-center'
+                          onClick={() => toggleQRCode(carId)}
+                        >
+                          {qrCodeShown[carId] ? 'Hide QR' : 'Generate QR'} <QrCode className='text-white w-5 h-5' />
+                        </button>
+
+                        {qrCodeShown[carId] && generateQRCode(String(userId), car._id as ObjectId)}
+
+                        <InfoForm
+                          userId={String(userId)}
+                          carId={carId}
+                          info={infos[carId]}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

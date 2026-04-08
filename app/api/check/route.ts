@@ -1,45 +1,95 @@
 import { NextRequest, NextResponse } from "next/server";
-import { encrypt, decrypt } from "@/lib/misc";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
 
+function isValidObjectId(id: string) {
+  return ObjectId.isValid(id);
+}
+
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url)
-    const userId = searchParams.get("userId")
-    const carId = searchParams.get("carId")
+    const { searchParams } = new URL(req.url);
+
+    const userId = searchParams.get("userId")?.trim();
+    const carId = searchParams.get("carId")?.trim();
+
+    console.log('API received - userId:', userId, 'carId:', carId);
+    console.log('Full URL:', req.url);
 
     if (!userId || !carId) {
       return NextResponse.json(
-        { error: "Missing required fields." },
+        {
+          success: false,
+          error: "Missing required query parameters.",
+        },
         { status: 400 }
-      )
+      );
     }
 
-    const client = await clientPromise
-    const db = client.db("qride")
-    const carCollection = db.collection('cars')
-    const infoCollection = db.collection('infos')
+    console.log('isValidObjectId(userId):', isValidObjectId(userId));
+    console.log('isValidObjectId(carId):', isValidObjectId(carId));
 
-    const carObject = await carCollection.findOne({
-      _id: new ObjectId(carId),
-      userId: new ObjectId(userId)
+    if (!isValidObjectId(userId) || !isValidObjectId(carId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid identifier format.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const client = await clientPromise;
+    const db = client.db("qride");
+
+    const carCollection = db.collection("cars");
+    const infoCollection = db.collection("infos");
+
+    const userObjectId = new ObjectId(userId);
+    const carObjectId = new ObjectId(carId);
+
+    const [car, info] = await Promise.all([
+      carCollection.findOne({
+        _id: carObjectId,
+        userId: userObjectId,
+      }),
+      infoCollection.findOne({
+        carId: carObjectId,
+        userId: userObjectId,
+      }),
+    ]);
+
+    if (!car) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Resource not found.",
+        },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          car,
+          info,
+        },
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("GET /api/check failed", {
+      message: error instanceof Error ? error.message : "Unknown error",
     });
 
-    const infoObject = await infoCollection.findOne({
-      carId: new ObjectId(carId),
-      userId: new ObjectId(userId)
-    })
-
     return NextResponse.json(
-      {car: carObject, info: infoObject, status: 200}
-    )
-
-  } catch (err) {
-    console.error("An error has occured: ", err)
-    return NextResponse.json(
-      { error: "Could not check info." },
+      {
+        success: false,
+        error: "Internal server error.",
+      },
       { status: 500 }
-    )
+    );
   }
 }
