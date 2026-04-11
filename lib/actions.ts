@@ -25,3 +25,13 @@ export async function authenticate(
     throw error;
   }
 }
+
+import { ObjectId } from 'mongodb';
+import clientPromise from './mongodb';
+
+export async function deleteCarAction(carId: string) {
+  const client = await clientPromise;
+  const db = client.db('myDatabase');
+
+  await db.collection('cars').deleteOne({ _id: new ObjectId(carId) });
+}

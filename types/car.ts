@@ -8,8 +8,8 @@ export interface Car {
   color: string,
   license: string,
   fuel_type?: string | null,
-  createdAt: Date,
-  updatedAt: Date
+  createdAt?: Date,
+  updatedAt?: Date
 }
 
 export interface CarFormInput {

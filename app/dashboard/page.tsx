@@ -1,48 +1,68 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import CarForm from '../components/CarForm';
-import { Car } from '@/types/car';
 import { useSession } from 'next-auth/react';
-import DeleteModal from '../components/DeleteModal';
-import InfoForm from '../components/InfoForm';
-import { QrCode } from 'lucide-react';
 import { ObjectId } from 'mongodb';
 import { QRCodeCanvas } from 'qrcode.react';
+import {
+  QrCode,
+  Trash2,
+  Car as CarIcon,
+  PlusCircle,
+  ShieldCheck,
+  Fuel,
+  Palette,
+  Info,
+  Clock,
+  Phone,
+  MessageSquare,
+  Pencil,
+} from 'lucide-react';
+
+import { Car } from '@/types/car';
+import { TIME_DURATIONS } from '@/lib/constants';
+import CarFormModal from '../components/CarFormModal';
+import EditCarModal from '../components/EditCarModal';
+import InfoModal, {InfoData} from '../components/InfoModal';
+import DeleteModal from '../components/DeleteModal';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardAction } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 export default function DashboardPage() {
-  const { data: session } = useSession()
-  const userId = session?.user.id
+  const { data: session } = useSession();
+  const userId = session?.user?.id ?? '';
 
   const [cars, setCars] = useState<Car[]>([]);
-  const [infos, setInfos] = useState<Record<string, any>>({});
+  const [infos, setInfos] = useState<Record<string, InfoData>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [qrCodeShown, setQrCodeShown] = useState<Record<string, boolean>>({});
 
-  // modal
-  const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false)
-  const [carToDelete, setCarToDelete] = useState<{ id: string, name: string } | null>(null)
+  // Modal state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  const [carToEdit, setCarToEdit] = useState<Car | null>(null);
+  const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
+  const [carToDelete, setCarToDelete] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
-    if (userId) {
-      fetchCars();
-    }
+    if (userId) fetchCars();
   }, [userId]);
 
   const fetchCars = async () => {
     try {
       const response = await fetch(`/api/cars?userId=${userId}`);
       const data = await response.json();
-
       if (data.success) {
         setCars(data.cars);
-
-        data.cars.forEach((car: Car) => {
-          fetchInfo(String(car._id));
-        });
+        data.cars.forEach((car: Car) => fetchInfo(String(car._id)));
       }
     } catch (error) {
-      console.error('Error fetching cars:', error);
+      console.error('Грешка при зареждане на автомобили:', error);
     } finally {
       setLoading(false);
     }
@@ -51,172 +71,362 @@ export default function DashboardPage() {
   const fetchInfo = async (carId: string) => {
     try {
       const response = await fetch(`/api/info?userId=${userId}&carId=${carId}`, {
-        headers: {
-          'x-api-token': process.env.NEXT_PUBLIC_SECURE_KEY ?? '',
-        },
+        headers: { 'x-api-token': process.env.NEXT_PUBLIC_SECURE_KEY ?? '' },
       });
-
-      if (!response.ok) {
-        console.error('Failed to fetch info for carId', carId, 'status:', response.status);
-        return;
-      }
-
+      if (!response.ok) return;
       const data = await response.json();
-
-      if (data.success) {
-        setInfos((prev) => ({
-          ...prev,
-          [carId]: data.info,
-        }));
-      } else {
-        console.error('Info API returned error:', data.error);
+      if (data.success && data.info) {
+        setInfos((prev) => ({ ...prev, [carId]: data.info }));
       }
     } catch (error) {
-      console.error('Error fetching info:', error);
+      console.error('Грешка при зареждане на информация:', error);
     }
   };
 
+  // Car CRUD callbacks
   const handleCarAdded = (newCar: Car) => {
     setCars((prev) => [newCar, ...prev]);
+    setIsAddModalOpen(false);
   };
 
-  const handleDeleteClick = (carId: string, carName: string) => {
-    setCarToDelete({ id: carId, name: carName })
-    setDeleteModalOpen(true)
-  }
-
-  const handleConfirmDelete = async () => {
-    if (!carToDelete) return;
-
-    try {
-      const response = await fetch(`/api/cars/${carToDelete.id}?userId=${userId}`, {
-        method: 'DELETE',
-        headers: {
-          'x-api-token': process.env.NEXT_PUBLIC_SECURE_KEY ?? '',
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (response.ok) {
-        setCars((prev) => prev.filter((car) => String(car._id) !== carToDelete.id));
-
-        setInfos((prev) => {
-          const copy = { ...prev };
-          delete copy[carToDelete.id];
-          return copy;
-        });
-
-        setDeleteModalOpen(false);
-        setCarToDelete(null);
-      } else {
-        alert('Failed to delete car');
-      }
-    } catch (error) {
-      console.error('Error deleting car:', error);
-      alert('Failed to delete car');
-    }
+  const handleCarEdited = (updatedCar: Car) => {
+    setCars((prev) =>
+      prev.map((c) => (String(c._id) === String(updatedCar._id) ? updatedCar : c))
+    );
+    setIsEditModalOpen(false);
+    setCarToEdit(null);
   };
 
-  // Toggle QR code for specific car
+  const handleCarDeleted = (carId: string) => {
+    setCars((prev) => prev.filter((c) => String(c._id) !== carId));
+    setInfos((prev) => {
+      const copy = { ...prev };
+      delete copy[carId];
+      return copy;
+    });
+    setIsDeleteModalOpen(false);
+    setCarToDelete(null);
+  };
+
+  const handleInfoSaved = (carId: string, info: InfoData) => {
+    setInfos((prev) => ({ ...prev, [carId]: info }));
+    setIsInfoModalOpen(false);
+    setSelectedCarId(null);
+  };
+
+  // Open helpers
+  const openEditModal = (car: Car) => {
+    setCarToEdit(car);
+    setIsEditModalOpen(true);
+  };
+
+  const openInfoModal = (carId: string) => {
+    setSelectedCarId(carId);
+    setIsInfoModalOpen(true);
+  };
+
+  const openDeleteModal = (carId: string, carName: string) => {
+    setCarToDelete({ id: carId, name: carName });
+    setIsDeleteModalOpen(true);
+  };
+
   const toggleQRCode = (carId: string) => {
-    setQrCodeShown((prev) => ({
-      ...prev,
-      [carId]: !prev[carId]
-    }));
+    setQrCodeShown((prev) => ({ ...prev, [carId]: !prev[carId] }));
   };
 
-  // QR code generator function
-  const generateQRCode = (userId: string, carId: ObjectId) => {
-    const url = `${process.env.NEXT_PUBLIC_NODE_URL}/check?userId=${userId}&carId=${String(carId)}`;
-    
+  const generateQRCode = (uid: string, carId: ObjectId) => {
+    const url = `${process.env.NEXT_PUBLIC_NODE_URL}/check?userId=${uid}&carId=${String(carId)}`;
     return (
-      <div className="mt-3 p-4 bg-white border rounded-lg inline-block">
-        <QRCodeCanvas value={url} />
-        <div className="mt-3 pt-3 border-t text-center">
-          <p className="text-xs text-gray-600 mb-1">Manual URL:</p>
-          <p className="text-xs text-blue-600 break-all font-mono">{url}</p>
+      <div className="mt-4 p-4 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl border border-slate-200/80 flex flex-col items-center animate-in fade-in zoom-in duration-300">
+        <div className="bg-white p-4 rounded-xl shadow-lg ring-1 ring-slate-200/50">
+          <QRCodeCanvas value={url} size={160} />
+        </div>
+        <div className="mt-4 w-full text-center">
+          <p className="text-xs text-slate-500 mb-2 font-medium">Линк за проверка:</p>
+          <p className="text-xs text-primary break-all font-mono bg-white/80 backdrop-blur-sm p-3 rounded-xl border border-slate-200/60 select-all shadow-sm">
+            {url}
+          </p>
         </div>
       </div>
     );
-  }
+  };
+
+  const getInfoSummary = (carId: string): InfoData | null => {
+    const info = infos[carId];
+    if (!info || (!info.phone && !info.duration && !info.message)) return null;
+    return info;
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4">
-      <div className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold text-gray-900 mb-8">My Garage</h1>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-8">
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div>
-            {userId ? (
-              <CarForm userId={userId} onSuccess={handleCarAdded} currentCarCount={cars.length} />
-            ) : (
-              <p className="text-gray-500">Loading user data...</p>
-            )}
+        {/* Header */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-8 shadow-2xl">
+          <div className="absolute inset-0 bg-grid-white/5 [mask-image:linear-gradient(0deg,transparent,black)]" />
+          <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-primary/20 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-60 h-60 bg-blue-500/10 rounded-full blur-3xl" />
+
+          <div className="relative flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="p-4 bg-white/10 backdrop-blur-sm rounded-2xl ring-1 ring-white/20">
+                <CarIcon className="w-10 h-10 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                  Моят Гараж
+                </h1>
+                <p className="text-sm text-slate-300 flex items-center gap-2 mt-1">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  Управлявай своите автомобили сигурно
+                </p>
+              </div>
+            </div>
+
+            <CarFormModal
+              userId={userId}
+              currentCarCount={cars.length}
+              open={isAddModalOpen}
+              onOpenChange={setIsAddModalOpen}
+              onSuccess={handleCarAdded}
+            />
           </div>
+        </div>
 
-          <div>
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h2 className="text-2xl font-bold mb-4 text-gray-800">Your Cars</h2>
-
-              {loading ? (
-                <p className="text-gray-500">Loading...</p>
-              ) : cars.length === 0 ? (
-                <p className="text-gray-500">No cars added yet. Add your first car!</p>
-              ) : (
-                <div className="space-y-4">
-                  {cars.map((car) => {
-                    const carId = String(car._id);
-                    return (
-                      <div
-                        key={carId}
-                        className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
-                      >
-                        <h3 className="text-lg font-semibold text-gray-900">
-                          {car.brand} {car.model}
-                        </h3>
-
-                        <div className="mt-2 space-y-1 text-sm text-gray-600">
-                          {car.color && <p><span className="font-medium">Color:</span> {car.color}</p>}
-                          {car.license && <p><span className="font-medium">License:</span> {car.license}</p>}
-                          {car.fuel_type && <p><span className="font-medium">Fuel Type:</span> {car.fuel_type}</p>}
-                        </div>
-
-                        <button
-                          onClick={() => handleDeleteClick(carId, `${car.brand} ${car.model}`)}
-                          className='bg-red-500 rounded-lg px-4 py-2 text-white my-1'
-                        >
-                          Delete
-                        </button>
-
-                        <button
-                          className='bg-blue-500 rounded-lg flex py-2 px-4 my-1 gap-2 text-white items-center'
-                          onClick={() => toggleQRCode(carId)}
-                        >
-                          {qrCodeShown[carId] ? 'Hide QR' : 'Generate QR'} <QrCode className='text-white w-5 h-5' />
-                        </button>
-
-                        {qrCodeShown[carId] && generateQRCode(String(userId), car._id as ObjectId)}
-
-                        <InfoForm
-                          userId={String(userId)}
-                          carId={carId}
-                          info={infos[carId]}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+        {/* Stats Bar */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/60 flex items-center gap-3">
+            <div className="p-2.5 bg-primary/10 rounded-xl">
+              <CarIcon className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">{cars.length}</p>
+              <p className="text-xs text-slate-500">Автомобила</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/60 flex items-center gap-3">
+            <div className="p-2.5 bg-emerald-500/10 rounded-xl">
+              <Info className="w-5 h-5 text-emerald-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">{Object.keys(infos).length}</p>
+              <p className="text-xs text-slate-500">С информация</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/60 flex items-center gap-3">
+            <div className="p-2.5 bg-blue-500/10 rounded-xl">
+              <QrCode className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">
+                {Object.values(qrCodeShown).filter(Boolean).length}
+              </p>
+              <p className="text-xs text-slate-500">QR кодове</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/60 flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500/10 rounded-xl">
+              <ShieldCheck className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-slate-900">100%</p>
+              <p className="text-xs text-slate-500">Защитени</p>
             </div>
           </div>
         </div>
+
+        {/* Cars Grid */}
+        <div>
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => (
+                <Card key={i} className="animate-pulse h-[380px] bg-slate-100 border-none shadow-none" />
+              ))}
+            </div>
+          ) : cars.length === 0 ? (
+            <Card className="border-dashed border-2 border-slate-300 bg-white/50 backdrop-blur-sm shadow-none flex flex-col items-center justify-center py-20 text-center max-w-2xl mx-auto rounded-3xl">
+              <div className="p-5 bg-slate-100 rounded-full mb-5">
+                <CarIcon className="w-14 h-14 text-slate-400" />
+              </div>
+              <h3 className="text-2xl font-bold text-slate-900">Гаражът е празен</h3>
+              <p className="text-slate-500 mt-3 max-w-sm">
+                Все още нямате добавени автомобили. Кликнете бутона по-долу, за да започнете.
+              </p>
+              <Button
+                size="lg"
+                className="mt-8 gap-2"
+                onClick={() => setIsAddModalOpen(true)}
+                disabled={!userId}
+              >
+                <PlusCircle className="w-5 h-5" />
+                Добави първия си автомобил
+              </Button>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {cars.map((car) => {
+                const carId = String(car._id);
+                const infoSummary = getInfoSummary(carId);
+                return (
+                  <Card
+                    key={carId}
+                    className="group hover:shadow-xl hover:-translate-y-1 transition-all duration-300 border-slate-200/80 flex flex-col overflow-hidden bg-white rounded-2xl"
+                  >
+                    <CardHeader className="pb-4 border-b border-slate-100 bg-gradient-to-br from-slate-50 to-white">
+                      <div className="flex justify-between items-start">
+                        <div className="space-y-2">
+                          <CardTitle className="text-xl font-bold text-slate-900 line-clamp-1">
+                            {car.brand} {car.model}
+                          </CardTitle>
+                          {car.license && (
+                            <Badge
+                              variant="secondary"
+                              className="font-mono font-bold tracking-wider text-sm bg-slate-900 text-white hover:bg-slate-800"
+                            >
+                              {car.license}
+                            </Badge>
+                          )}
+                        </div>
+                        <CardAction className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors h-9 w-9"
+                            onClick={() => openEditModal(car)}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-slate-400 hover:text-destructive hover:bg-destructive/10 transition-colors h-9 w-9"
+                            onClick={() => openDeleteModal(carId, `${car.brand} ${car.model}`)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </CardAction>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="pt-5 flex-grow space-y-4">
+                      {/* Car Details */}
+                      <div className="flex items-center justify-between text-sm bg-gradient-to-r from-slate-50 to-slate-100/50 rounded-xl p-3.5 border border-slate-100">
+                        {car.color && (
+                          <div className="flex items-center gap-2 text-slate-700">
+                            <Palette className="w-4 h-4 text-slate-400" />
+                            <span className="font-medium">{car.color}</span>
+                          </div>
+                        )}
+                        {car.fuel_type && (
+                          <div className="flex items-center gap-2 text-slate-700">
+                            <Fuel className="w-4 h-4 text-slate-400" />
+                            <span className="font-medium">{car.fuel_type}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Info Summary or Add Info Button */}
+                      {infoSummary ? (
+                        <div
+                          className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-4 border border-emerald-200/60 cursor-pointer hover:shadow-md transition-all group/info"
+                          onClick={() => openInfoModal(carId)}
+                        >
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">
+                              Информация за контакт
+                            </span>
+                            <Pencil className="w-3.5 h-3.5 text-emerald-500 opacity-0 group-hover/info:opacity-100 transition-opacity" />
+                          </div>
+                          <div className="space-y-2">
+                            {infoSummary.phone && (
+                              <div className="flex items-center gap-2 text-sm text-slate-700">
+                                <Phone className="w-3.5 h-3.5 text-emerald-500" />
+                                <span>{infoSummary.phone}</span>
+                              </div>
+                            )}
+                            {infoSummary.duration && (
+                              <div className="flex items-center gap-2 text-sm text-slate-700">
+                                <Clock className="w-3.5 h-3.5 text-emerald-500" />
+                                <span>
+                                  {TIME_DURATIONS.find((t) => t.value === infoSummary.duration)?.label ||
+                                    infoSummary.duration}
+                                </span>
+                              </div>
+                            )}
+                            {infoSummary.message && (
+                              <div className="flex items-start gap-2 text-sm text-slate-700">
+                                <MessageSquare className="w-3.5 h-3.5 text-emerald-500 mt-0.5" />
+                                <span className="line-clamp-2">{infoSummary.message}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          className="w-full gap-2 border-dashed border-slate-300 text-slate-600 hover:text-primary hover:border-primary hover:bg-primary/5 transition-all py-6"
+                          onClick={() => openInfoModal(carId)}
+                        >
+                          <Info className="w-4 h-4" />
+                          Добави информация за контакт
+                        </Button>
+                      )}
+
+                      {qrCodeShown[carId] && generateQRCode(userId, car._id as ObjectId)}
+                    </CardContent>
+
+                    <CardFooter className="p-4 border-t border-slate-100 bg-slate-50/50 mt-auto">
+                      <Button
+                        variant={qrCodeShown[carId] ? 'secondary' : 'default'}
+                        className="w-full flex items-center justify-center gap-2 font-semibold"
+                        onClick={() => toggleQRCode(carId)}
+                      >
+                        <QrCode className="w-4 h-4" />
+                        {qrCodeShown[carId] ? 'Скрий QR кода' : 'Генерирай QR код'}
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Modals */}
+      <EditCarModal
+        userId={userId}
+        car={carToEdit}
+        open={isEditModalOpen}
+        onOpenChange={(val) => {
+          setIsEditModalOpen(val);
+          if (!val) setCarToEdit(null);
+        }}
+        onSuccess={handleCarEdited}
+      />
+
+      <InfoModal
+        userId={userId}
+        carId={selectedCarId}
+        existingInfo={selectedCarId ? infos[selectedCarId] ?? null : null}
+        open={isInfoModalOpen}
+        onOpenChange={(val: any) => {
+          setIsInfoModalOpen(val);
+          if (!val) setSelectedCarId(null);
+        }}
+        onSuccess={handleInfoSaved}
+      />
+
       <DeleteModal
-        isOpen={deleteModalOpen}
-        onClose={() => setDeleteModalOpen(false)}
-        onConfirm={handleConfirmDelete}
-        carName={carToDelete?.name || ''}
+        userId={userId}
+        carId={carToDelete?.id ?? null}
+        carName={carToDelete?.name ?? ''}
+        open={isDeleteModalOpen}
+        onOpenChange={(val) => {
+          setIsDeleteModalOpen(val);
+          if (!val) setCarToDelete(null);
+        }}
+        onSuccess={handleCarDeleted}
       />
     </div>
   );
