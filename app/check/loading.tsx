@@ -21,20 +21,6 @@ export default function CheckLoading() {
     <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-2xl px-4 py-10 space-y-8">
 
-        {/* header skeleton */}
-        <Card className="shadow-sm">
-          <CardContent className="flex items-center gap-4 py-5 px-5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-              <Car className="h-6 w-6 text-primary" aria-hidden="true" />
-            </span>
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-5 w-48 rounded" />
-              <Skeleton className="h-3.5 w-36 rounded" />
-            </div>
-            <Skeleton className="h-5 w-16 rounded-full" />
-          </CardContent>
-        </Card>
-
         {/* owner details skeleton */}
         <section>
           <div className="flex items-center gap-2 mb-4">
