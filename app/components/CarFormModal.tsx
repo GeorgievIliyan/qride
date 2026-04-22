@@ -90,16 +90,6 @@ export default function CarFormModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          size="lg"
-          className="w-full sm:w-auto gap-2 shadow-lg bg-white text-slate-900 hover:bg-slate-100 font-semibold px-6"
-          disabled={currentCarCount >= MAX_CARS}
-        >
-          <PlusCircle className="w-5 h-5" />
-          Добави автомобил
-        </Button>
-      </DialogTrigger>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
