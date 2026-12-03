@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# QRide
 
-## Getting Started
+A simple, user-friendly web app that lets people scan a vehicle’s QR code to instantly access the owner's contact information. Whether a vehicle is blocking yours, an issue has occurred, or you simply need to reach the owner, Vehicle QR makes communication quick and hassle-free.
 
-First, run the development server:
+## ✨ Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **QR Code Access** – Scan a vehicle's QR code to view its associated information.
+- **Owner Contact Information** – Quickly find ways to contact the vehicle owner.
+- **Authentication** – Secure user authentication powered by Auth.js.
+- **Simple UI** – Clean, responsive interface built with Tailwind CSS.
+- **Easy to Use** – Designed for fast and effortless communication.
+
+## 🛠️ Tech Stack
+
+- **Framework:** [Next.js](https://nextjs.org/)
+- **Styling:** [Tailwind CSS](https://tailwindcss.com/)
+- **Authentication:** [Auth.js](https://authjs.dev/)
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js
+- npm, pnpm, yarn, or bun
+
+### Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone <your-repository-url>
+   ```
+
+2. Navigate to the project directory:
+
+   ```bash
+   cd vehicle-qr
+   ```
+
+3. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+4. Configure your environment variables in `.env.local`.
+
+5. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+6. Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## ⚙️ Environment Variables
+
+Configure the required environment variables in your `.env.local` file.
+
+```env
+AUTH_SECRET=
+AUTH_URL=
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Add any additional variables required by your authentication provider or database.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 📁 Project Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```text
+vehicle-qr/
+├── app/
+├── components/
+├── lib/
+├── public/
+├── styles/
+├── .env.local
+├── next.config.ts
+├── package.json
+└── README.md
+```
 
-## Learn More
+## 🔒 Privacy
 
-To learn more about Next.js, take a look at the following resources:
+Vehicle contact information should only be accessible for its intended purpose. Avoid sharing sensitive personal information and ensure owners have control over the contact details they make available. Owner information is stored in encrypted form by design, helping protect personal data and maintain privacy.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📄 License
+Licensed under the GNU General Public License v3.0 (GPL-3.0). See LICENSE for more information.
+Licensed under the GNU General Public License v3.0 (GPL-3.0).”
